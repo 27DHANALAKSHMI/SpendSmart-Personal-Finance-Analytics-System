@@ -2,12 +2,16 @@ print("================================")
 print("SPENDSMART - PERSONAL FINANCE ANALYTICS SYSTEM")
 print("================================")
 
+# Accepting number of expenses
 NoOfExpenses = int(input("Enter the number of Expenses per day: "))
 
+# Initializing total expenses
 TotalExpenses = 0
 
+# Creating an empty list
 spendList = []
 
+# Collecting expense details
 for i in range(NoOfExpenses):
 
     print("\nEnter Expense", i + 1)
@@ -15,6 +19,7 @@ for i in range(NoOfExpenses):
     NameOfExpense = input("Enter the Name of Expense: ")
     ExpenseAmount = float(input("Enter the Expense Amount: "))
 
+    # Storing expense details in a list
     spend = [
         NameOfExpense,
         ExpenseAmount
@@ -22,14 +27,25 @@ for i in range(NoOfExpenses):
 
     spendList.append(spend)
 
+    # Calculating total expenses
     TotalExpenses += ExpenseAmount
 
-print("\n========== DAILY EXPENSE REPORT ==========")
+# Displaying expense details
+print("\n========== EXPENSE DETAILS ==========")
 
 for spend in spendList:
     print("Name of Expense:", spend[0])
     print("Expense Amount:", spend[1])
+    print("--------------------------------")
+
+# Calculating average expense
+AverageExpense = TotalExpenses / NoOfExpenses
+
+# Displaying final report
+print("\n========== EXPENSE REPORT ==========")
+print("Total Expenses:", TotalExpenses)
+print("Average Expense:", AverageExpense)
 
 print("================================")
-print("Total Expenses:", TotalExpenses)
+print("THANK YOU FOR USING SPENDSMART")
 print("================================")
