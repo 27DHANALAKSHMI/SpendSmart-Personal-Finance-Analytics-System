@@ -1,34 +1,35 @@
-print("===============")
-print("SPENDSMART  PERSONAL FINANCE ANALYTICS SYSTEM")
+print("================================")
+print("SPENDSMART - PERSONAL FINANCE ANALYTICS SYSTEM")
+print("================================")
 
-print("===============")
+NoOfExpenses = int(input("Enter the number of Expenses per day: "))
 
+TotalExpenses = 0
 
-NoOfExpenses=int(input("Enter the number of Expenses per day:"))
+spendList = []
 
-TotalExpenses=0
-
-spendList=[]
 for i in range(NoOfExpenses):
 
-    NameOfExpense=int(input("Enter the Name of Expense:"))
-    ExpenseAmount=int(input("Enter the Expense Amount:"))
+    print("\nEnter Expense", i + 1)
 
+    NameOfExpense = input("Enter the Name of Expense: ")
+    ExpenseAmount = float(input("Enter the Expense Amount: "))
 
-    spend=[
+    spend = [
         NameOfExpense,
-        ExpenseAmount,
-
+        ExpenseAmount
     ]
 
     spendList.append(spend)
 
-    TotalExpenses+=ExpenseAmount
+    TotalExpenses += ExpenseAmount
 
-
+print("\n========== DAILY EXPENSE REPORT ==========")
 
 for spend in spendList:
-    print("NameofExpense:",spend[0])
-    print("ExpenseAmount:",spend[1])
+    print("Name of Expense:", spend[0])
+    print("Expense Amount:", spend[1])
 
-print("Total Expenses:",TotalExpenses)
+print("================================")
+print("Total Expenses:", TotalExpenses)
+print("================================")
