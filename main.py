@@ -1,107 +1,101 @@
 from dataclasses import dataclass, asdict
 from datetime import datetime
-import json
 import csv
+import json
 import pandas as pd
-
-JSON_FILE = "transactions.json"
-CSV_FILE = "transactions.csv"
-
-# Lambda function
-calculate_average = lambda total, count: total / count if count else 0
+import matplotlib.pyplot as plt
 
 
-# Transaction Dataclass
+# File names
+JSON_FILE = "expenses.json"
+CSV_FILE = "expenses.csv"
+
+
+# Lambda functions
+calculate_average = lambda total, count: total / count
+
+
+# Dataclass
 @dataclass
-class Transaction:
-    transaction_id: str
-    transaction_name: str
-    transaction_type: str
+class Expense:
+    expense_id: str
+    expense_name: str
     category: str
     amount: float
-    transaction_date: str
+    expense_date: str
 
 
-# Validate transaction amount
+# Function to validate expense amount
 def get_amount():
     while True:
         try:
-            amount = float(input("Enter Transaction Amount: "))
+            amount = float(input("Enter Expense Amount: "))
 
-            if amount > 0:
+            if amount <= 0:
+                print("Amount must be greater than zero.")
+            else:
                 return amount
 
-            print("Amount must be greater than zero.")
-
         except ValueError:
-            print("Enter a valid amount.")
+            print("Invalid input! Enter a number.")
 
 
-# Validate transaction date
+# Function to validate date
 def get_date():
     while True:
-        date = input("Enter Transaction Date (DD-MM-YYYY): ").strip()
+        expense_date = input(
+            "Enter Date (DD-MM-YYYY): "
+        ).strip()
 
         try:
-            datetime.strptime(date, "%d-%m-%Y")
-            return date
+            datetime.strptime(expense_date, "%d-%m-%Y")
+            return expense_date
 
         except ValueError:
-            print("Invalid date. Enter in DD-MM-YYYY format.")
+            print("Invalid date format! Enter DD-MM-YYYY.")
 
 
-# Validate transaction type
-def get_type():
-    while True:
-        print("1. Income")
-        print("2. Expense")
-
-        choice = input("Enter Transaction Type: ").strip()
-
-        if choice == "1":
-            return "Income"
-
-        elif choice == "2":
-            return "Expense"
-
-        else:
-            print("Invalid choice. Enter 1 or 2.")
+# Function to calculate expense status
+def get_status(amount):
+    if amount >= 5000:
+        return "High Expense"
+    elif amount >= 1000:
+        return "Moderate Expense"
+    else:
+        return "Low Expense"
 
 
-# Save transactions to JSON
-def save_json(transactions):
+# Function to save expenses in JSON
+def save_json(expenses):
     try:
+        expense_data = [asdict(expense) for expense in expenses]
+
         with open(JSON_FILE, "w") as file:
-            json.dump(
-                [asdict(transaction) for transaction in transactions],
-                file,
-                indent=4
-            )
+            json.dump(expense_data, file, indent=4)
+
+        print("Expense records saved successfully!")
 
     except OSError as error:
         print("Error saving JSON file:", error)
 
 
-# Load transactions from JSON
+# Function to load expenses from JSON
 def load_json():
     try:
         with open(JSON_FILE, "r") as file:
-            data = json.load(file)
+            expense_data = json.load(file)
 
-        if not isinstance(data, list):
-            print("Invalid JSON data format.")
-            return []
+        expenses = []
 
-        transactions = []
+        for record in expense_data:
+            expense = Expense(**record)
+            expenses.append(expense)
 
-        for record in data:
-            transactions.append(Transaction(**record))
-
-        print("Transaction records loaded successfully!")
-        return transactions
+        print("Expense records loaded successfully!")
+        return expenses
 
     except FileNotFoundError:
-        print("No existing JSON file found. Starting new records.")
+        print("No existing expense file found.")
         return []
 
     except (json.JSONDecodeError, TypeError, KeyError) as error:
@@ -109,336 +103,296 @@ def load_json():
         return []
 
 
-# Linear search for transaction
-def find_transaction(transactions, transaction_id):
-    for transaction in transactions:
-        if transaction.transaction_id == transaction_id:
-            return transaction
+# Function to generate next expense ID
+def generate_id(expenses):
+    if not expenses:
+        return "1"
 
-    return None
+    ids = [int(expense.expense_id) for expense in expenses]
 
-
-# Add transaction
-def add_transaction(transactions):
-    print("\n--- ADD TRANSACTION DETAILS ---")
-
-    transaction_id = input("Enter Transaction ID: ").strip()
-
-    if not transaction_id:
-        print("Transaction ID cannot be empty.")
-        return
-
-    if find_transaction(transactions, transaction_id):
-        print("Transaction ID already exists!")
-        return
-
-    transaction_name = input("Enter Transaction Name: ").strip()
-
-    if not transaction_name:
-        print("Transaction name cannot be empty.")
-        return
-
-    transaction_type = get_type()
-
-    category = input("Enter Transaction Category: ").strip()
-
-    if not category:
-        print("Category cannot be empty.")
-        return
-
-    amount = get_amount()
-    transaction_date = get_date()
-
-    transaction = Transaction(
-        transaction_id,
-        transaction_name,
-        transaction_type,
-        category,
-        amount,
-        transaction_date
-    )
-
-    transactions.append(transaction)
-    save_json(transactions)
-
-    print("\nTransaction added successfully!")
+    return str(max(ids) + 1)
 
 
-# Display one transaction
-def display_transaction(transaction):
-    print("\nTransaction ID:", transaction.transaction_id)
-    print("Transaction Name:", transaction.transaction_name)
-    print("Transaction Type:", transaction.transaction_type)
-    print("Category:", transaction.category)
-    print("Amount:", transaction.amount)
-    print("Transaction Date:", transaction.transaction_date)
-    print("-" * 45)
-
-
-# View all transactions
-def view_transactions(transactions):
-    print("\n--- ALL TRANSACTION RECORDS ---")
-
-    if not transactions:
-        print("No transaction records available.")
-        return
-
-    for transaction in transactions:
-        display_transaction(transaction)
-
-
-# Search transaction
-def search_transaction(transactions):
-    transaction_id = input(
-        "\nEnter Transaction ID to search: "
-    ).strip()
-
-    transaction = find_transaction(transactions, transaction_id)
-
-    if transaction:
-        print("\nTransaction Found!")
-        display_transaction(transaction)
-
-    else:
-        print("Transaction record not found.")
-
-
-# Update transaction
-def update_transaction(transactions):
-    transaction_id = input(
-        "\nEnter Transaction ID to update: "
-    ).strip()
-
-    transaction = find_transaction(transactions, transaction_id)
-
-    if not transaction:
-        print("Transaction record not found.")
-        return
-
-    print("\nTransaction Found!")
-    display_transaction(transaction)
-
-    transaction_name = input(
-        "Enter New Transaction Name: "
-    ).strip()
-
-    if not transaction_name:
-        print("Transaction name cannot be empty.")
-        return
-
-    transaction_type = get_type()
-
-    category = input("Enter New Category: ").strip()
-
-    if not category:
-        print("Category cannot be empty.")
-        return
-
-    amount = get_amount()
-    transaction_date = get_date()
-
-    transaction.transaction_name = transaction_name
-    transaction.transaction_type = transaction_type
-    transaction.category = category
-    transaction.amount = amount
-    transaction.transaction_date = transaction_date
-
-    save_json(transactions)
-
-    print("\nTransaction updated successfully!")
-
-
-# Delete transaction
-def delete_transaction(transactions):
-    transaction_id = input(
-        "\nEnter Transaction ID to delete: "
-    ).strip()
-
-    transaction = find_transaction(transactions, transaction_id)
-
-    if transaction:
-        transactions.remove(transaction)
-        save_json(transactions)
-
-        print("Transaction deleted successfully!")
-
-    else:
-        print("Transaction record not found.")
-
-
-# Financial summary and budget analysis
-def financial_summary(transactions):
-    if not transactions:
-        print("No transaction records available.")
-        return
-
-    income = sum(
-        t.amount for t in transactions
-        if t.transaction_type == "Income"
-    )
-
-    expenses = sum(
-        t.amount for t in transactions
-        if t.transaction_type == "Expense"
-    )
-
-    savings = income - expenses
-
-    expense_records = [
-        t for t in transactions
-        if t.transaction_type == "Expense"
-    ]
-
-    average_expense = calculate_average(
-        expenses, len(expense_records)
-    )
-
-    print("\n========== FINANCIAL SUMMARY ==========")
-    print("Total Income:", round(income, 2))
-    print("Total Expenses:", round(expenses, 2))
-    print("Remaining Balance:", round(savings, 2))
-    print("Average Expense:", round(average_expense, 2))
-
-    if expense_records:
-        highest_expense = max(
-            expense_records,
-            key=lambda t: t.amount
-        )
-
-        print("\nHighest Expense:")
-        print("Name:", highest_expense.transaction_name)
-        print("Amount:", highest_expense.amount)
-
-    print("\n--- CATEGORY-WISE EXPENSE ANALYSIS ---")
-
-    categories = {}
-
-    for transaction in expense_records:
-        categories[transaction.category] = (
-            categories.get(transaction.category, 0)
-            + transaction.amount
-        )
-
-    if categories:
-        for category, amount in categories.items():
-            print(category, ":", round(amount, 2))
-    else:
-        print("No expense records available.")
-
-    print("\n--- BUDGET ANALYSIS ---")
+# Function to add expenses
+def add_expense(expenses):
+    print("\n--- ADD EXPENSE DETAILS ---")
 
     try:
-        budget = float(input("Enter Your Budget Amount: "))
+        n = int(input("Enter number of expenses to add: "))
 
-        if budget <= 0:
-            print("Budget must be greater than zero.")
+        if n <= 0:
+            print("Enter at least one expense.")
             return
 
-        remaining_budget = budget - expenses
-
-        print("Total Budget:", round(budget, 2))
-        print("Total Expenses:", round(expenses, 2))
-        print("Remaining Budget:", round(remaining_budget, 2))
-
-        if remaining_budget < 0:
-            print("Budget Exceeded!")
-
-        else:
-            print("You are within your budget.")
-
     except ValueError:
-        print("Enter a valid budget amount.")
-
-
-# Daily and monthly reports
-def financial_reports(transactions):
-    if not transactions:
-        print("No transaction records available.")
+        print("Enter a valid number.")
         return
 
-    print("\n1. Daily Financial Report")
-    print("2. Monthly Financial Report")
+    for i in range(n):
 
-    choice = input("Enter your choice: ").strip()
+        print(f"\nEnter Expense {i + 1} Details")
 
-    if choice == "1":
-        report_date = get_date()
+        expense_id = generate_id(expenses)
 
-        records = [
-            t for t in transactions
-            if t.transaction_date == report_date
-        ]
+        expense_name = input("Enter Expense Name: ").strip()
 
-        title = "DAILY FINANCIAL REPORT"
+        while not expense_name:
+            print("Expense name cannot be empty.")
+            expense_name = input("Enter Expense Name: ").strip()
 
-    elif choice == "2":
-        while True:
-            month = input(
-                "Enter Month and Year (MM-YYYY): "
+        category = input("Enter Expense Category: ").strip()
+
+        while not category:
+            print("Category cannot be empty.")
+            category = input("Enter Expense Category: ").strip()
+
+        amount = get_amount()
+
+        expense_date = get_date()
+
+        expense = Expense(
+            expense_id,
+            expense_name,
+            category,
+            amount,
+            expense_date
+        )
+
+        expenses.append(expense)
+
+        print("Expense added successfully!")
+
+    save_json(expenses)
+
+
+# Function to display one expense
+def display_expense(expense):
+
+    print("\nExpense ID:", expense.expense_id)
+    print("Expense Name:", expense.expense_name)
+    print("Category:", expense.category)
+    print("Amount:", expense.amount)
+    print("Date:", expense.expense_date)
+    print("Status:", get_status(expense.amount))
+    print("-" * 40)
+
+
+# Function to view all expenses
+def view_expenses(expenses):
+
+    print("\n--- ALL EXPENSE RECORDS ---")
+
+    if not expenses:
+        print("No expense records available.")
+        return
+
+    for expense in expenses:
+        display_expense(expense)
+
+    total = sum(expense.amount for expense in expenses)
+
+    print("Total Expenses:", round(total, 2))
+
+
+# Function to search expense
+def search_expense(expenses):
+
+    expense_id = input("\nEnter Expense ID to search: ").strip()
+
+    for expense in expenses:
+
+        if expense.expense_id == expense_id:
+            print("\nExpense Found!")
+            display_expense(expense)
+            return
+
+    print("Expense record not found.")
+
+
+# Function to update expense
+def update_expense(expenses):
+
+    expense_id = input("\nEnter Expense ID to update: ").strip()
+
+    for expense in expenses:
+
+        if expense.expense_id == expense_id:
+
+            print("\nExpense Found!")
+
+            expense.expense_name = input(
+                "Enter New Expense Name: "
             ).strip()
 
-            try:
-                datetime.strptime(month, "%m-%Y")
-                break
+            if not expense.expense_name:
+                print("Name cannot be empty.")
+                return
 
-            except ValueError:
-                print("Enter month and year in MM-YYYY format.")
+            expense.category = input(
+                "Enter New Category: "
+            ).strip()
 
-        records = [
-            t for t in transactions
-            if datetime.strptime(
-                t.transaction_date, "%d-%m-%Y"
-            ).strftime("%m-%Y") == month
-        ]
+            if not expense.category:
+                print("Category cannot be empty.")
+                return
 
-        title = "MONTHLY FINANCIAL REPORT"
+            expense.amount = get_amount()
+            expense.expense_date = get_date()
 
-    else:
-        print("Invalid choice!")
+            save_json(expenses)
+
+            print("Expense updated successfully!")
+            return
+
+    print("Expense record not found.")
+
+
+# Function to delete expense
+def delete_expense(expenses):
+
+    expense_id = input("\nEnter Expense ID to delete: ").strip()
+
+    for expense in expenses:
+
+        if expense.expense_id == expense_id:
+
+            expenses.remove(expense)
+
+            save_json(expenses)
+
+            print("Expense deleted successfully!")
+            return
+
+    print("Expense record not found.")
+
+
+# Function to display daily report
+def daily_report(expenses):
+
+    date = get_date()
+
+    daily_expenses = [
+        expense for expense in expenses
+        if expense.expense_date == date
+    ]
+
+    print("\n--- DAILY EXPENSE REPORT ---")
+
+    if not daily_expenses:
+        print("No expenses found for this date.")
         return
 
-    print("\n==========", title, "==========")
+    total = sum(expense.amount for expense in daily_expenses)
 
-    if not records:
-        print("No transactions found for the selected period.")
+    for expense in daily_expenses:
+        display_expense(expense)
+
+    print("Number of Expenses:", len(daily_expenses))
+    print("Daily Total:", round(total, 2))
+
+
+# Function to display monthly report
+def monthly_report(expenses):
+
+    month = input("Enter Month and Year (MM-YYYY): ").strip()
+
+    try:
+        datetime.strptime(month, "%m-%Y")
+    except ValueError:
+        print("Invalid month format!")
         return
 
-    income = sum(
-        t.amount for t in records
-        if t.transaction_type == "Income"
-    )
+    monthly_expenses = [
+        expense for expense in expenses
+        if expense.expense_date[3:] == month
+    ]
 
-    expenses = sum(
-        t.amount for t in records
-        if t.transaction_type == "Expense"
-    )
+    print("\n--- MONTHLY EXPENSE REPORT ---")
 
-    print("\nTransaction Details:")
+    if not monthly_expenses:
+        print("No expenses found for this month.")
+        return
 
-    for transaction in records:
-        display_transaction(transaction)
+    total = sum(expense.amount for expense in monthly_expenses)
 
-    print("Total Income:", round(income, 2))
-    print("Total Expenses:", round(expenses, 2))
-    print("Remaining Balance:", round(income - expenses, 2))
+    for expense in monthly_expenses:
+        display_expense(expense)
+
+    average = calculate_average(total, len(monthly_expenses))
+
+    print("Number of Expenses:", len(monthly_expenses))
+    print("Monthly Total:", round(total, 2))
+    print("Average Expense:", round(average, 2))
 
 
-# Export transaction records to CSV
-def export_csv(transactions):
-    if not transactions:
-        print("No transaction records available to export.")
+# Function to display category-wise summary
+def category_summary(expenses):
+
+    if not expenses:
+        print("No expense records available.")
+        return
+
+    category_totals = {}
+
+    for expense in expenses:
+
+        category = expense.category
+
+        if category not in category_totals:
+            category_totals[category] = 0
+
+        category_totals[category] += expense.amount
+
+    print("\n--- CATEGORY-WISE EXPENSE SUMMARY ---")
+
+    for category, total in category_totals.items():
+        print(category, ":", round(total, 2))
+
+
+# Function to display overall expense summary
+def expense_summary(expenses):
+
+    if not expenses:
+        print("No expense records available.")
+        return
+
+    total = sum(expense.amount for expense in expenses)
+
+    average = calculate_average(total, len(expenses))
+
+    highest = max(expenses, key=lambda expense: expense.amount)
+
+    lowest = min(expenses, key=lambda expense: expense.amount)
+
+    print("\n--- EXPENSE SUMMARY ---")
+
+    print("Total Number of Expenses:", len(expenses))
+    print("Total Expenses:", round(total, 2))
+    print("Average Expense:", round(average, 2))
+
+    print("\nHighest Expense:")
+    display_expense(highest)
+
+    print("\nLowest Expense:")
+    display_expense(lowest)
+
+
+# Function to export expenses to CSV
+def export_csv(expenses):
+
+    if not expenses:
+        print("No expense records available.")
         return
 
     try:
         with open(CSV_FILE, "w", newline="") as file:
 
             fieldnames = [
-                "transaction_id",
-                "transaction_name",
-                "transaction_type",
-                "category",
-                "amount",
-                "transaction_date"
+                "Expense_ID",
+                "Expense_Name",
+                "Category",
+                "Amount",
+                "Expense_Date"
             ]
 
             writer = csv.DictWriter(
@@ -448,36 +402,31 @@ def export_csv(transactions):
 
             writer.writeheader()
 
-            for transaction in transactions:
-                writer.writerow(asdict(transaction))
+            for expense in expenses:
 
-        print("Transaction dataset exported to CSV successfully!")
+                record = {
+                    "Expense_ID": expense.expense_id,
+                    "Expense_Name": expense.expense_name,
+                    "Category": expense.category,
+                    "Amount": expense.amount,
+                    "Expense_Date": expense.expense_date
+                }
+
+                writer.writerow(record)
+
+        print("Expense dataset exported to CSV successfully!")
 
     except OSError as error:
-        print("Error exporting CSV file:", error)
+        print("Error exporting CSV:", error)
 
 
-# View CSV or JSON dataset using Pandas
-def view_dataset():
-    print("\n1. View CSV Dataset")
-    print("2. View JSON Dataset")
-
-    choice = input("Enter your choice: ").strip()
+# Function to view CSV using Pandas
+def view_csv_dataset():
 
     try:
-        if choice == "1":
-            df = pd.read_csv(CSV_FILE)
-            title = "TRANSACTION DATASET FROM CSV"
+        df = pd.read_csv(CSV_FILE)
 
-        elif choice == "2":
-            df = pd.read_json(JSON_FILE)
-            title = "TRANSACTION DATASET FROM JSON"
-
-        else:
-            print("Invalid choice!")
-            return
-
-        print("\n---", title, "---")
+        print("\n--- EXPENSE DATASET FROM CSV ---")
         print(df)
 
         print("\nDataset Information:")
@@ -487,25 +436,46 @@ def view_dataset():
         print("\nColumn Names:")
         print(df.columns.tolist())
 
-        print("\nDataset Shape:", df.shape)
+    except FileNotFoundError:
+        print("CSV file not found. Export dataset first.")
+
+    except (pd.errors.EmptyDataError, pd.errors.ParserError) as error:
+        print("Error reading CSV:", error)
+
+
+# Function to view JSON using Pandas
+def view_json_dataset():
+
+    try:
+        df = pd.read_json(JSON_FILE)
+
+        print("\n--- EXPENSE DATASET FROM JSON ---")
+        print(df)
+
+        print("\nTotal Records:", len(df))
+        print("Total Columns:", len(df.columns))
+
+        print("\nColumn Names:")
+        print(df.columns.tolist())
 
     except FileNotFoundError:
-        print("File not found. Check whether the dataset exists.")
+        print("JSON file not found.")
 
-    except (ValueError, TypeError, pd.errors.ParserError) as error:
-        print("Error reading dataset:", error)
+    except (ValueError, TypeError) as error:
+        print("Error reading JSON:", error)
 
 
-# Identify and remove duplicate records
+# Function to identify duplicate expenses in CSV
 def remove_duplicates():
+
     try:
         df = pd.read_csv(CSV_FILE)
 
-        print("\n--- DUPLICATE RECORD ANALYSIS ---")
+        print("\n--- DUPLICATE EXPENSE ANALYSIS ---")
 
-        duplicates = df[
-            df.duplicated(subset=["transaction_id"])
-        ]
+        duplicates = df[df.duplicated(
+            subset=["Expense_Name", "Category", "Amount", "Expense_Date"]
+        )]
 
         print("\nDuplicate Records:")
         print(duplicates)
@@ -513,7 +483,12 @@ def remove_duplicates():
         print("\nTotal Duplicate Records:", len(duplicates))
 
         cleaned_df = df.drop_duplicates(
-            subset=["transaction_id"],
+            subset=[
+                "Expense_Name",
+                "Category",
+                "Amount",
+                "Expense_Date"
+            ],
             keep="first"
         )
 
@@ -522,21 +497,238 @@ def remove_duplicates():
 
         print("\nRecords after removing duplicates:", len(cleaned_df))
 
-        cleaned_df.to_csv(CSV_FILE, index=False)
-
-        print("\nCleaned dataset saved successfully!")
-
     except FileNotFoundError:
-        print("CSV file not found. Export the dataset first.")
+        print("CSV file not found. Export dataset first.")
 
-    except (ValueError, KeyError, pd.errors.ParserError) as error:
-        print("Error processing dataset:", error)
+    except (pd.errors.EmptyDataError, pd.errors.ParserError) as error:
+        print("Error reading CSV:", error)
+
+
+# Function to create expense line chart
+def expense_line_chart(expenses):
+
+    if not expenses:
+        print("No expense records available.")
+        return
+
+    df = pd.DataFrame([asdict(expense) for expense in expenses])
+
+    df = df.sort_values(
+        by="expense_date",
+        key=lambda dates: pd.to_datetime(
+            dates, format="%d-%m-%Y"
+        )
+    )
+
+    daily_totals = df.groupby("expense_date")["amount"].sum()
+
+    if daily_totals.empty:
+        print("No data available for chart.")
+        return
+
+    daily_totals.plot(
+        kind="line",
+        marker="o",
+        color="green",
+        linewidth=2,
+        label="Daily Expenses"
+    )
+
+    plt.title("Daily Expense Analysis")
+    plt.xlabel("Expense Date")
+    plt.ylabel("Total Amount")
+    plt.xticks(rotation=45)
+    plt.grid(True)
+    plt.legend()
+    plt.tight_layout()
+    plt.show()
+
+
+# Function to create category-wise bar chart
+def category_bar_chart(expenses):
+
+    if not expenses:
+        print("No expense records available.")
+        return
+
+    df = pd.DataFrame([asdict(expense) for expense in expenses])
+
+    category_totals = df.groupby("category")["amount"].sum()
+
+    category_totals.plot(
+        kind="bar",
+        color="orange",
+        label="Category Expenses"
+    )
+
+    plt.title("Category-wise Expense Analysis")
+    plt.xlabel("Expense Category")
+    plt.ylabel("Total Amount")
+    plt.xticks(rotation=45)
+    plt.legend()
+    plt.tight_layout()
+    plt.show()
+
+
+# Expense Management submenu
+def expense_management_menu(expenses):
+
+    while True:
+
+        print("\n--- EXPENSE MANAGEMENT ---")
+        print("1. Add Expense")
+        print("2. View All Expenses")
+        print("3. Search Expense")
+        print("4. Update Expense")
+        print("5. Delete Expense")
+        print("6. Back to Main Menu")
+
+        choice = input("\nEnter your choice: ").strip()
+
+        if choice == "1":
+            add_expense(expenses)
+
+        elif choice == "2":
+            view_expenses(expenses)
+
+        elif choice == "3":
+            search_expense(expenses)
+
+        elif choice == "4":
+            update_expense(expenses)
+
+        elif choice == "5":
+            delete_expense(expenses)
+
+        elif choice == "6":
+            break
+
+        else:
+            print("Invalid choice! Select 1 to 6.")
+
+
+# Data Management submenu
+def data_management_menu(expenses):
+
+    while True:
+
+        print("\n--- DATA MANAGEMENT ---")
+        print("1. Save Expenses to JSON")
+        print("2. Load Expenses from JSON")
+        print("3. Export Expenses to CSV")
+        print("4. View CSV Dataset using Pandas")
+        print("5. View JSON Dataset using Pandas")
+        print("6. Back to Main Menu")
+
+        choice = input("\nEnter your choice: ").strip()
+
+        if choice == "1":
+            save_json(expenses)
+
+        elif choice == "2":
+            loaded_expenses = load_json()
+            expenses.clear()
+            expenses.extend(loaded_expenses)
+
+        elif choice == "3":
+            export_csv(expenses)
+
+        elif choice == "4":
+            view_csv_dataset()
+
+        elif choice == "5":
+            view_json_dataset()
+
+        elif choice == "6":
+            break
+
+        else:
+            print("Invalid choice! Select 1 to 6.")
+
+
+# Data Processing submenu
+def data_processing_menu(expenses):
+
+    while True:
+
+        print("\n--- DATA PROCESSING ---")
+        print("1. Identify Duplicate Expenses")
+        print("2. Category-wise Expense Summary")
+        print("3. Back to Main Menu")
+
+        choice = input("\nEnter your choice: ").strip()
+
+        if choice == "1":
+            remove_duplicates()
+
+        elif choice == "2":
+            category_summary(expenses)
+
+        elif choice == "3":
+            break
+
+        else:
+            print("Invalid choice! Select 1 to 3.")
+
+
+# Data Visualization submenu
+def data_visualization_menu(expenses):
+
+    while True:
+
+        print("\n--- DATA VISUALIZATION ---")
+        print("1. Daily Expense Line Chart")
+        print("2. Category-wise Expense Bar Chart")
+        print("3. Back to Main Menu")
+
+        choice = input("\nEnter your choice: ").strip()
+
+        if choice == "1":
+            expense_line_chart(expenses)
+
+        elif choice == "2":
+            category_bar_chart(expenses)
+
+        elif choice == "3":
+            break
+
+        else:
+            print("Invalid choice! Select 1 to 3.")
+
+
+# Reports submenu
+def reports_menu(expenses):
+
+    while True:
+
+        print("\n--- EXPENSE REPORTS ---")
+        print("1. Daily Expense Report")
+        print("2. Monthly Expense Report")
+        print("3. Overall Expense Summary")
+        print("4. Back to Main Menu")
+
+        choice = input("\nEnter your choice: ").strip()
+
+        if choice == "1":
+            daily_report(expenses)
+
+        elif choice == "2":
+            monthly_report(expenses)
+
+        elif choice == "3":
+            expense_summary(expenses)
+
+        elif choice == "4":
+            break
+
+        else:
+            print("Invalid choice! Select 1 to 4.")
 
 
 # Main function
 def main():
 
-    transactions = load_json()
+    expenses = load_json()
 
     while True:
 
@@ -545,56 +737,37 @@ def main():
         print("       PERSONAL FINANCE ANALYTICS SYSTEM")
         print("=" * 55)
 
-        print("1. Add Transaction Details")
-        print("2. View All Transactions")
-        print("3. Search Transaction by ID")
-        print("4. Update Transaction Details")
-        print("5. Delete Transaction Record")
-        print("6. Display Financial Summary")
-        print("7. Display Daily and Monthly Reports")
-        print("8. Export Transaction Dataset to CSV")
-        print("9. View Dataset using Pandas")
-        print("10. Remove Duplicate Records")
-        print("11. Exit")
+        print("1. Expense Management")
+        print("2. Data Management")
+        print("3. Data Processing")
+        print("4. Data Visualization")
+        print("5. Expense Reports")
+        print("6. Exit")
 
         choice = input("\nEnter your choice: ").strip()
 
         if choice == "1":
-            add_transaction(transactions)
+            expense_management_menu(expenses)
 
         elif choice == "2":
-            view_transactions(transactions)
+            data_management_menu(expenses)
 
         elif choice == "3":
-            search_transaction(transactions)
+            data_processing_menu(expenses)
 
         elif choice == "4":
-            update_transaction(transactions)
+            data_visualization_menu(expenses)
 
         elif choice == "5":
-            delete_transaction(transactions)
+            reports_menu(expenses)
 
         elif choice == "6":
-            financial_summary(transactions)
-
-        elif choice == "7":
-            financial_reports(transactions)
-
-        elif choice == "8":
-            export_csv(transactions)
-
-        elif choice == "9":
-            view_dataset()
-
-        elif choice == "10":
-            remove_duplicates()
-
-        elif choice == "11":
+            save_json(expenses)
             print("\nThank you for using SpendSmart!")
             break
 
         else:
-            print("Invalid choice! Please select 1 to 11.")
+            print("Invalid choice! Please select 1 to 6.")
 
 
 # Program execution
